@@ -1,4 +1,4 @@
-// 27.09.04 (씅♥쏨): 모든 내용은 이 기기의 브라우저 저장소(IndexedDB)에만 저장합니다. 외부로 보내는 것은 없습니다.
+// 27.09.04 (씅♥쏨): 내용은 이 기기의 브라우저 저장소(IndexedDB)에 저장합니다. '둘이 같이 쓰기'로 연결했을 때만 sync.js가 공유 저장소와 맞춥니다.
 'use strict';
 
 const $ = (s) => document.querySelector(s);
@@ -36,16 +36,19 @@ async function kvSet(key, value) {
 }
 
 const freshState = () => ({
-  version: 1, date: '', budget: 0, bgY: 50, custom: [], vendors: [],
+  version: 1, date: '', budget: 0, bgY: 50, bgId: '', custom: [], vendors: [], // bgId: 공유 중인 첫 화면 사진
   links: {}, // 항목별 참고 사이트: { 항목id: [{ id, name, url }] }
   tasks: DEFAULT_TASKS.map(([days, text]) => ({ id: uid(), days, text, done: false })),
 });
 let state = freshState();
 let bgBlob = null;
-const save = () => kvSet('state', state).catch((e) => {
-  console.error(e);
-  toast('저장하지 못했어요. 기기 저장 공간을 확인해 주세요.');
-});
+const save = () => {
+  syncSoon();
+  return kvSet('state', state).catch((e) => {
+    console.error(e);
+    toast('저장하지 못했어요. 기기 저장 공간을 확인해 주세요.');
+  });
+};
 
 /* ---------- 계산 ---------- */
 const cats = () => [...CATEGORIES, ...state.custom.map((c) => ({ ...c, hint: '직접 추가한 항목', fields: CUSTOM_FIELDS, isCustom: true }))];
@@ -269,7 +272,8 @@ function settingsView() {
     <h2>첫 화면 사진</h2><div class="form"><p class="lead" style="margin:0">사진이나 동영상 한 개를 올릴 수 있어요. 동영상은 소리 없이 반복 재생돼요.</p>
       ${bgMedia ? `<div class="photo-set"><div class="media-slot" aria-hidden="true"></div><label>보이는 위치 (위 ↔ 아래)<input type="range" min="0" max="100" data-setting="bgY" value="${state.bgY}"></label></div>` : ''}
       <div class="row-btns" style="margin:0"><button class="btn" data-act="pickBg">${bgMedia ? '사진 바꾸기' : '사진·동영상 올리기'}</button>${bgBlob ? '<button class="btn danger" data-act="delBg">사진 지우기</button>' : ''}</div></div>
-    <h2>백업</h2><div class="form"><p class="lead">내용은 이 기기에만 저장돼요. 앱이나 사이트 데이터를 지우면 함께 사라지니 가끔 백업해 두세요. 백업 파일을 상대에게 보내면 그 휴대폰에서 불러올 수 있어요. 불러오면 그 휴대폰에 있던 내용은 바뀌어요. 첫 화면 사진은 들어가지 않아요.</p>
+    <h2>둘이 같이 쓰기</h2>${syncView()}
+    <h2>백업</h2><div class="form"><p class="lead">${sync ? '백업을 불러오면 이 휴대폰과 상대 휴대폰의 내용이 모두 백업한 때로 바뀌어요.' : '내용은 이 기기에만 저장돼요. 앱이나 사이트 데이터를 지우면 함께 사라지니 가끔 백업해 두세요. 불러오면 지금 있는 내용은 바뀌어요.'} 첫 화면 사진은 들어가지 않아요.</p>
       <div class="row-btns" style="margin:0"><button class="btn" data-act="backup">백업 파일 저장</button><button class="btn line" data-act="pickRestore">백업 불러오기</button></div></div></div>`;
 }
 const missing = () => `<div class="page"><h1>찾을 수 없어요</h1><p class="lead">삭제된 내용일 수 있어요.</p><div class="row-btns"><a class="btn" href="#/items">준비 항목으로</a></div></div>`;
@@ -356,6 +360,7 @@ async function setBg(file) {
   state.bgY = 50;
   save();
   useMedia(media);
+  photoChanged();
   render(true);
   toast('첫 화면 사진을 바꿨어요.');
 }
@@ -376,10 +381,11 @@ function toast(msg, undo) {
   toastTimer = setTimeout(() => box.classList.remove('on'), undo ? 8000 : 4000);
 }
 function changeWithUndo(msg, change) {
-  const before = JSON.stringify(state);
+  const before = flatOf(state);
   change();
+  const undo = differences(flatOf(state), before);
   save();
-  toast(msg, () => { state = JSON.parse(before); save(); render(true); });
+  toast(msg, () => { applyChanges(undo); save(); render(true); }); // 그 사이 상대가 고친 다른 칸은 건드리지 않습니다.
 }
 
 /* ---------- 동작 ---------- */
@@ -394,7 +400,9 @@ function keep(v) { // 새 후보는 처음 바뀔 때 목록에 넣습니다.
 const actions = {
   pickBg: () => $('#bgFile').click(),
   pickRestore: () => $('#restoreFile').click(),
-  async delBg() { await kvSet('bg', null); bgBlob = null; useMedia(null); render(true); toast('첫 화면 사진을 지웠어요.'); },
+  shareCode,
+  stopSync,
+  async delBg() { await kvSet('bg', null); bgBlob = null; useMedia(null); photoChanged(); render(true); toast('첫 화면 사진을 지웠어요.'); },
   setOk(b) {
     const v = editing(b);
     if (!v) return;
@@ -456,7 +464,7 @@ async function restore(file) {
     const known = new Set([...CATEGORIES, ...s.custom].map((c) => c.id));
     const idOk = (x) => /^[a-z0-9]+$/i.test(x.id);
     if (j.app !== 'ssung-ssom' || !s.vendors.every((v) => idOk(v) && known.has(v.cat)) || !s.custom.every(idOk) || !s.tasks.every(idOk)) throw new Error('bad file');
-    next = { ...freshState(), ...s };
+    next = { ...freshState(), ...s, bgId: state.bgId };
     if (!Object.values(next.links).every(Array.isArray)) throw new Error('bad links');
   } catch { return toast('이 앱의 백업 파일이 아니에요. 다른 파일을 골라 주세요.'); }
   changeWithUndo('백업 내용으로 바꿨어요.', () => { state = next; });
@@ -516,6 +524,8 @@ document.addEventListener('submit', (e) => {
     save();
     render(true);
     toast('사이트를 추가했어요.');
+  } else if (e.target.dataset.form === 'joinSync') {
+    startJoin(data.get('code'));
   } else {
     const text = data.get('text').trim();
     if (!text) return;
@@ -538,8 +548,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !win
     const saved = await kvGet('state');
     if (saved) state = { ...freshState(), ...saved }; else await save();
     bgBlob = (await kvGet('bg')) || null;
-    if (bgBlob) useMedia(await makeMedia(bgBlob));
+    if (bgBlob) await makeMedia(bgBlob).then(useMedia, console.error);
     navigator.storage?.persist?.().catch(() => {});
+    await startSync(!!saved); // 내용을 제대로 불러왔을 때만
   } catch (e) {
     console.error(e);
     toast('저장된 내용을 일부 불러오지 못했어요.');
