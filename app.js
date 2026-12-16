@@ -1,10 +1,8 @@
-// 씅♥쏨: 모든 내용은 이 기기의 브라우저 저장소(IndexedDB)에만 저장합니다. 외부로 보내는 것은 없습니다.
+// 27.09.04 (씅♥쏨): 모든 내용은 이 기기의 브라우저 저장소(IndexedDB)에만 저장합니다. 외부로 보내는 것은 없습니다.
 'use strict';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view');
-const HEART = 'M12 21C5 15.5 2 12.2 2 8.3 2 5.3 4.3 3 7.2 3c1.9 0 3.7 1 4.8 2.6C13.1 4 14.9 3 16.800 3 19.7 3 22 5.3 22 8.3c0 3.9-3 7.200-10 12.7z';
-const heart = `<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg>`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -39,6 +37,7 @@ async function kvSet(key, value) {
 
 const freshState = () => ({
   version: 1, date: '', budget: 0, bgY: 50, custom: [], vendors: [],
+  links: {}, // 항목별 참고 사이트: { 항목id: [{ id, name, url }] }
   tasks: DEFAULT_TASKS.map(([days, text]) => ({ id: uid(), days, text, done: false })),
 });
 let state = freshState();
@@ -75,6 +74,19 @@ function when(s, withYear = true) {
   if (s.includes('T')) out += ' ' + d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
   return out;
 }
+// 붙여 넣은 글에서 사이트 주소만 찾습니다. 앱에서 '공유'로 복사하면 설명이 함께 붙는 경우가 많습니다.
+function siteUrl(text) {
+  const s = String(text || '').trim();
+  const found = s.match(/https?:\/\/[^\s<>"']+/i)?.[0] || (/^[^\s/@:]+\.[^\s/@:.]{2,}(:\d+)?([/?#]\S*)?$/.test(s) ? 'https://' + s : '');
+  try {
+    const u = new URL(found);
+    return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : '';
+  } catch { return ''; }
+}
+const siteName = (url) => new URL(url).hostname.replace(/^(www|m)\./, '');
+const OUT = '<svg class="out" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>';
+const siteLink = (url, cls, label) => `<a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}${OUT}</a>`;
+const linksOf = (id) => (state.links[id] || []).filter((l) => siteUrl(l.url));
 const ddayText = (n) => (n === 0 ? 'D-DAY' : n > 0 ? `D-${n}` : `D+${-n}`);
 
 function upcoming() {
@@ -106,7 +118,7 @@ function homeView() {
   const left = state.tasks.filter((t) => !t.done).length;
   return `<div class="home">
     <section class="hero">${bgMedia ? '<div class="media-slot" aria-hidden="true"></div>' : ''}
-      <header class="home-top"><h1 class="brand" aria-label="씅 하트 쏨">씅${heart}쏨</h1>
+      <header class="home-top"><h1 class="brand num">27.09.04</h1>
         <div class="home-btns">${bgMedia ? '<button data-act="pickBg">사진 바꾸기</button>' : ''}<a href="#/settings">설정</a></div></header>
       ${bgMedia ? '' : '<button class="add-photo" data-act="pickBg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>우리 사진이나 동영상 올리기</button>'}
       <div class="home-main">
@@ -114,7 +126,7 @@ function homeView() {
         : '<p class="dday empty">예식 날짜를<br>정해 볼까요?</p><p class="home-date"><a class="btn" href="#/settings">날짜 정하기</a></p>'}
       </div></section>
     <div class="home-info">
-      ${iosBrowser ? '<p class="ios-tip">먼저 홈 화면에 추가해 주세요. Safari의 공유 버튼을 누르고 <b>홈 화면에 추가</b>를 고른 다음, 새로 생긴 씅♥쏨 아이콘으로 열면 돼요.</p>' : ''}
+      ${iosBrowser ? '<p class="ios-tip">먼저 홈 화면에 추가해 주세요. Safari의 공유 버튼을 누르고 <b>홈 화면에 추가</b>를 고른 다음, 새로 생긴 아이콘으로 열면 돼요.</p>' : ''}
       ${next ? `<a class="next" href="${next.href}"><span><small>다음 일정</small><strong>${esc(next.text)}</strong></span><small>${when(next.at, false)}</small></a>` : ''}
       <div class="stats">
         <a class="stat" href="#/todo"><small>남은 할 일</small><strong class="num">${left}개</strong><small>전체 ${state.tasks.length}개</small></a>
@@ -143,6 +155,9 @@ function categoryView(id) {
   return `<div class="page"><a class="back" href="#/items">‹ 준비 항목</a>
     <div class="head"><h1>${esc(c.name)}</h1>${vs.length ? `<a class="btn" href="#/new/${id}">추가</a>` : ''}</div>
     ${vs.length ? vs.map((v) => vendorCard(c, v)).join('') : `<div class="empty-box"><strong>아직 등록한 곳이 없어요</strong><p>상담받은 곳이나 마음에 드는 곳을 적어 두면 나란히 비교할 수 있어요.</p><a class="btn" href="#/new/${id}">첫 후보 추가</a></div>`}
+    <h2>참고 사이트</h2>
+    ${linksOf(id).length ? `<ul class="list">${linksOf(id).map((l) => `<li class="site">${siteLink(siteUrl(l.url), 'site-open', `<span><strong>${esc(l.name || siteName(siteUrl(l.url)))}</strong>${l.name ? `<small>${esc(siteName(siteUrl(l.url)))}</small>` : ''}</span>`)}<button data-act="delLink" data-cat="${id}" data-id="${esc(l.id)}" aria-label="${esc(l.name || siteName(siteUrl(l.url)))} 삭제">×</button></li>`).join('')}</ul>` : '<p class="lead">블로그 후기나 가격표처럼 다시 볼 사이트를 모아 두세요.</p>'}
+    <form class="add-site" data-form="addLink" data-cat="${id}"><input name="url" inputmode="url" autocapitalize="off" autocomplete="off" aria-label="사이트 주소" placeholder="사이트 주소 붙여넣기" required><input name="name" aria-label="사이트 이름" placeholder="이름 (안 적어도 돼요)" maxlength="40"><button class="btn">추가</button></form>
     ${c.isCustom ? `<div class="row-btns"><button class="btn danger" data-act="delCat" data-id="${id}">이 항목 삭제</button></div>` : ''}</div>`;
 }
 
@@ -155,12 +170,17 @@ function vendorCard(c, v) {
     facts.push([f.label.replace(/ \((?!1인).*\)$/, ''), val]);
   }
   if (v.phone) facts.push(['연락처', v.phone]);
-  return `<a class="vendor ${v.ok ? 'ok' : ''}" href="#/v/${v.id}"><div class="vendor-top"><strong>${esc(v.name || '이름 없음')}</strong><span class="tag ${v.ok ? 'ok' : ''}">${v.ok ? '확정' : '후보'}</span></div>
+  const url = siteUrl(v.link);
+  return `<div class="vendor ${v.ok ? 'ok' : ''}"><a class="vendor-main" href="#/v/${v.id}"><div class="vendor-top"><strong>${esc(v.name || '이름 없음')}</strong><span class="tag ${v.ok ? 'ok' : ''}">${v.ok ? '확정' : '후보'}</span></div>
     <p class="vendor-sum num">${totalOf(v) ? won(totalOf(v)) : '비용 미입력'}</p>
     <dl class="facts num">${facts.map(([k, x]) => `<dt>${esc(k)}</dt><dd>${esc(x)}</dd>`).join('')}</dl>
-    ${v.memo ? `<p class="note">${esc(v.memo)}</p>` : ''}</a>`;
+    ${v.memo ? `<p class="note">${esc(v.memo)}</p>` : ''}</a>${url ? siteLink(url, 'vendor-site', `<span>${esc(siteName(url))}</span>`) : ''}</div>`;
 }
 
+const siteSlot = (v) => {
+  const url = siteUrl(v.link);
+  return url ? siteLink(url, 'btn line', `${esc(siteName(url))} 열기`) : v.link ? '<p class="bad">주소를 확인해 주세요. 예: naver.com</p>' : '';
+};
 let draft = null; // 새로 추가하는 중인 곳. 한 글자라도 적으면 저장됩니다.
 function vendorView(v, isNew) {
   if (!v) return missing();
@@ -177,17 +197,18 @@ function vendorView(v, isNew) {
       <div class="seg" role="group" aria-label="상태"><button data-act="setOk" data-ok="" aria-pressed="${!v.ok}">후보</button><button class="yes" data-act="setOk" data-ok="1" aria-pressed="${!!v.ok}">확정</button></div>
       ${input({ key: 'name', label: '이름', type: 'text', ph: '업체나 장소 이름' })}
       ${input({ key: 'place', label: '장소', type: 'text', ph: '주소나 위치' })}
+      <label>사이트 주소<input data-key="link" inputmode="url" autocapitalize="off" autocomplete="off" value="${esc(v.link)}" placeholder="홈페이지, 인스타그램, 네이버 지도 등"></label>
+      <div id="siteSlot">${siteSlot(v)}</div>
       ${c.fields.map(input).join('')}
       <p class="sum-line"><span>예상 합계</span><b class="num" id="sum">${won(totalOf(v))}</b></p>
     </div>
     <h2>결제</h2><div class="form" data-vendor="${v.id}">
       ${input({ key: 'paid', label: '지금까지 낸 돈 (계약금 포함)', type: 'money' })}${input({ key: 'due', label: '잔금 내는 날', type: 'date' })}</div>
     <h2>연락처와 메모</h2><div class="form" data-vendor="${v.id}">
-      ${input({ key: 'phone', label: '전화번호', type: 'tel' })}${input({ key: 'link', label: '홈페이지·인스타그램 주소', type: 'url', ph: 'https://' })}
+      ${input({ key: 'phone', label: '전화번호', type: 'tel' })}
       <label>메모<textarea data-key="memo" placeholder="상담 내용, 분위기, 좋았던 점과 아쉬운 점">${esc(v.memo)}</textarea></label></div>
     <div class="row-btns"><a class="btn" href="#/c/${c.id}">완료</a>
       ${v.phone ? `<a class="btn line" href="tel:${esc(v.phone)}">전화하기</a>` : ''}
-      ${/^https?:\/\//i.test(v.link || '') ? `<a class="btn line" href="${esc(v.link)}" target="_blank" rel="noopener noreferrer">홈페이지 열기</a>` : ''}
       ${isNew ? '' : `<button class="btn danger" data-act="delVendor" data-id="${v.id}">삭제</button>`}</div></div>`;
 }
 
@@ -396,8 +417,14 @@ const actions = {
     changeWithUndo('항목과 그 안의 후보를 삭제했어요.', () => {
       state.custom = state.custom.filter((c) => c.id !== id);
       state.vendors = state.vendors.filter((v) => v.cat !== id);
+      delete state.links[id];
     });
     location.hash = '#/items';
+  },
+  delLink(b) {
+    const { cat, id } = b.dataset;
+    changeWithUndo('사이트를 삭제했어요.', () => { state.links[cat] = state.links[cat].filter((l) => l.id !== id); });
+    render(true);
   },
   delTask(b) {
     changeWithUndo('할 일을 삭제했어요.', () => { state.tasks = state.tasks.filter((t) => t.id !== b.dataset.id); });
@@ -430,7 +457,8 @@ async function restore(file) {
     const idOk = (x) => /^[a-z0-9]+$/i.test(x.id);
     if (j.app !== 'ssung-ssom' || !s.vendors.every((v) => idOk(v) && known.has(v.cat)) || !s.custom.every(idOk) || !s.tasks.every(idOk)) throw new Error('bad file');
     next = { ...freshState(), ...s };
-  } catch { return toast('씅♥쏨 백업 파일이 아니에요. 다른 파일을 골라 주세요.'); }
+    if (!Object.values(next.links).every(Array.isArray)) throw new Error('bad links');
+  } catch { return toast('이 앱의 백업 파일이 아니에요. 다른 파일을 골라 주세요.'); }
   changeWithUndo('백업 내용으로 바꿨어요.', () => { state = next; });
   render(true);
 }
@@ -448,6 +476,7 @@ document.addEventListener('input', (e) => {
     v[el.dataset.key] = value;
     keep(v);
     $('#sum').textContent = won(totalOf(v));
+    if (el.dataset.key === 'link') $('#siteSlot').innerHTML = siteSlot(v);
   } else if (el.dataset.setting) {
     state[el.dataset.setting] = el.type === 'range' ? Number(value) : value;
     save();
@@ -479,6 +508,14 @@ document.addEventListener('submit', (e) => {
     state.custom.push({ id, name });
     save();
     location.hash = `#/c/${id}`;
+  } else if (e.target.dataset.form === 'addLink') {
+    const url = siteUrl(data.get('url'));
+    if (!url) return toast('사이트 주소를 확인해 주세요. 예: naver.com');
+    const cat = e.target.dataset.cat;
+    (state.links[cat] ||= []).push({ id: uid(), name: data.get('name').trim(), url });
+    save();
+    render(true);
+    toast('사이트를 추가했어요.');
   } else {
     const text = data.get('text').trim();
     if (!text) return;

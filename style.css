@@ -28,7 +28,7 @@ a { color: inherit; text-decoration: none; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 #view:focus { outline: none; }
 .num { font-variant-numeric: tabular-nums; }
-.heart { width: .5em; height: .5em; fill: currentColor; vertical-align: .12em; margin: 0 .12em; }
+.out { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- 첫 화면 ---------- */
 .home {
@@ -101,7 +101,9 @@ h2 { font-size: 17px; font-weight: 700; margin: 38px 0 12px; letter-spacing: -.0
 .empty-box p { color: var(--soft); margin: 4px 0 18px; }
 
 /* ---------- 업체 비교 ---------- */
-.vendor { display: block; border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 12px; }
+.vendor { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
+.vendor-main { display: block; padding: 18px; }
+.vendor-site { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; margin: 0 18px; border-top: 1px solid var(--line); font-size: 15px; font-weight: 600; }
 .vendor.ok { border-color: var(--green); }
 .vendor-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .vendor-top strong { font-size: 17px; font-weight: 600; line-height: 1.4; }
@@ -109,6 +111,19 @@ h2 { font-size: 17px; font-weight: 700; margin: 38px 0 12px; letter-spacing: -.0
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; font-size: 15px; }
 .facts dt { color: var(--soft); }
 .vendor .note { margin-top: 10px; font-size: 15px; color: var(--soft); white-space: pre-line; }
+
+/* ---------- 사이트 ---------- */
+.site { display: flex; align-items: center; }
+.site-open { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 58px; padding: 9px 0; }
+.site-open strong { display: block; font-weight: 600; }
+.site-open small { display: block; font-size: 14px; color: var(--soft); }
+.site > button { width: 44px; height: 48px; margin-right: -12px; flex: none; color: var(--soft); font-size: 20px; font-weight: 300; }
+.add-site { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 14px; }
+.add-site input:first-child { grid-column: 1 / -1; }
+.add-site .btn { min-height: 50px; }
+#siteSlot:empty { display: none; }
+#siteSlot .btn { width: 100%; gap: 8px; white-space: normal; }
+.bad { color: var(--red); font-size: 14px; }
 
 /* ---------- 입력 ---------- */
 .form { display: grid; gap: 18px; }
