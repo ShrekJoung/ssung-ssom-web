@@ -105,17 +105,21 @@ function homeView() {
   const m = money();
   const left = state.tasks.filter((t) => !t.done).length;
   return `<div class="home">
-    <header class="home-top"><h1 class="brand" aria-label="씅 하트 쏨">씅${heart}쏨</h1>
-      <div class="home-btns"><button class="glass" data-act="pickBg">${bgBlob ? '배경 바꾸기' : '사진 올리기'}</button><a class="glass" href="#/settings">설정</a></div></header>
-    <div class="home-main">
-      ${w ? `<p class="dday num">${ddayText(daysUntil(w))}</p><p class="home-date">${when(w)}${weddingVenue()?.name ? `, ${esc(weddingVenue().name)}` : ''}</p>`
-      : `<p class="dday empty">우리 결혼식,<br>언제 할까요?</p><p class="home-date"><a class="glass" href="#/settings">예식 날짜 정하기</a></p>`}
-    </div>
+    <section class="hero">${bgMedia ? '<div class="media-slot" aria-hidden="true"></div>' : ''}
+      <header class="home-top"><h1 class="brand" aria-label="씅 하트 쏨">씅${heart}쏨</h1>
+        <div class="home-btns">${bgMedia ? '<button data-act="pickBg">사진 바꾸기</button>' : ''}<a href="#/settings">설정</a></div></header>
+      ${bgMedia ? '' : '<button class="add-photo" data-act="pickBg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>우리 사진이나 동영상 올리기</button>'}
+      <div class="home-main">
+        ${w ? `<p class="dday num">${ddayText(daysUntil(w))}</p><p class="home-date">${when(w)}${weddingVenue()?.name ? `<br>${esc(weddingVenue().name)}` : ''}</p>`
+        : '<p class="dday empty">예식 날짜를<br>정해 볼까요?</p><p class="home-date"><a class="btn" href="#/settings">날짜 정하기</a></p>'}
+      </div></section>
     <div class="home-info">
-      ${iosBrowser ? '<p class="ios-tip">먼저 홈 화면에 추가해 주세요. Safari의 공유 버튼을 누르고 <b>홈 화면에 추가</b>를 고른 다음, 새로 생긴 하트 아이콘으로 열면 돼요.</p>' : ''}
-      ${next ? `<a href="${next.href}"><span>다음 일정</span><span>${when(next.at, false)}<br>${esc(next.text)}</span></a>` : ''}
-      <a href="#/todo"><span>할 일</span><span>${left ? `${left}개 남음` : '모두 끝냈어요'}</span></a>
-      <a href="#/budget"><span>확정 비용</span><span class="num">${won(m.total)}${state.budget ? ` / 예산 ${won(state.budget)}` : ''}</span></a>
+      ${iosBrowser ? '<p class="ios-tip">먼저 홈 화면에 추가해 주세요. Safari의 공유 버튼을 누르고 <b>홈 화면에 추가</b>를 고른 다음, 새로 생긴 씅♥쏨 아이콘으로 열면 돼요.</p>' : ''}
+      ${next ? `<a class="next" href="${next.href}"><span><small>다음 일정</small><strong>${esc(next.text)}</strong></span><small>${when(next.at, false)}</small></a>` : ''}
+      <div class="stats">
+        <a class="stat" href="#/todo"><small>남은 할 일</small><strong class="num">${left}개</strong><small>전체 ${state.tasks.length}개</small></a>
+        <a class="stat" href="#/budget"><small>확정 비용</small><strong class="num">${won(m.total)}</strong><small>${state.budget ? `예산 ${won(state.budget)}` : '예산 미정'}</small></a>
+      </div>
     </div></div>`;
 }
 
@@ -241,10 +245,10 @@ function settingsView() {
   return `<div class="page"><a class="back" href="#/">‹ 홈</a><div class="head"><h1>설정</h1></div>
     <h2>예식 날짜</h2><div class="form">${v ? `<p>${when(v.when)}</p><p class="lead">확정한 예식장의 일시를 따라가요. 바꾸려면 <a href="#/v/${v.id}" style="text-decoration:underline">${esc(v.name || '예식장')} 정보</a>에서 고치세요.</p>`
       : `<label>예식일<input type="date" data-setting="date" value="${esc(state.date)}"></label><p class="lead">예식장을 확정하면 그 일시로 자동으로 바뀌어요.</p>`}</div>
-    <h2>첫 화면 배경</h2><div class="form"><p class="lead">사진이나 동영상 한 개를 올릴 수 있어요. 동영상은 소리 없이 반복 재생돼요.</p>
-      ${bgBlob ? `<label>보이는 위치 (위 ↔ 아래)<input type="range" min="0" max="100" data-setting="bgY" value="${state.bgY}"></label>` : ''}
-      <div class="row-btns" style="margin:0"><button class="btn" data-act="pickBg">${bgBlob ? '배경 바꾸기' : '사진·동영상 올리기'}</button>${bgBlob ? '<button class="btn danger" data-act="delBg">배경 지우기</button>' : ''}</div></div>
-    <h2>백업</h2><div class="form"><p class="lead">내용은 이 기기에만 저장돼요. 앱이나 사이트 데이터를 지우면 함께 사라지니 가끔 백업해 두세요. 백업 파일을 상대에게 보내면 그 휴대폰에서 불러올 수 있어요. 불러오면 그 휴대폰에 있던 내용은 바뀌어요. 배경은 들어가지 않아요.</p>
+    <h2>첫 화면 사진</h2><div class="form"><p class="lead" style="margin:0">사진이나 동영상 한 개를 올릴 수 있어요. 동영상은 소리 없이 반복 재생돼요.</p>
+      ${bgMedia ? `<div class="photo-set"><div class="media-slot" aria-hidden="true"></div><label>보이는 위치 (위 ↔ 아래)<input type="range" min="0" max="100" data-setting="bgY" value="${state.bgY}"></label></div>` : ''}
+      <div class="row-btns" style="margin:0"><button class="btn" data-act="pickBg">${bgMedia ? '사진 바꾸기' : '사진·동영상 올리기'}</button>${bgBlob ? '<button class="btn danger" data-act="delBg">사진 지우기</button>' : ''}</div></div>
+    <h2>백업</h2><div class="form"><p class="lead">내용은 이 기기에만 저장돼요. 앱이나 사이트 데이터를 지우면 함께 사라지니 가끔 백업해 두세요. 백업 파일을 상대에게 보내면 그 휴대폰에서 불러올 수 있어요. 불러오면 그 휴대폰에 있던 내용은 바뀌어요. 첫 화면 사진은 들어가지 않아요.</p>
       <div class="row-btns" style="margin:0"><button class="btn" data-act="backup">백업 파일 저장</button><button class="btn line" data-act="pickRestore">백업 불러오기</button></div></div></div>`;
 }
 const missing = () => `<div class="page"><h1>찾을 수 없어요</h1><p class="lead">삭제된 내용일 수 있어요.</p><div class="row-btns"><a class="btn" href="#/items">준비 항목으로</a></div></div>`;
@@ -268,16 +272,25 @@ function render(keepScroll) {
   else if (page === 'settings') { tab = 'home'; view.innerHTML = settingsView(); }
   else view.innerHTML = itemsView();
 
+  placeMedia();
+  const onPhoto = page === '' && !!bgMedia;
   document.body.classList.toggle('is-home', page === '');
-  const video = $('#bg video');
-  if (video) { if (page === '') video.play().catch(() => {}); else video.pause(); }
+  document.body.classList.toggle('on-photo', onPhoto);
+  window.SsungApp?.setOnPhoto?.(onPhoto); // 안드로이드 앱: 위쪽 시계 글자색
   $('#tabs').innerHTML = [['home', '홈', ''], ['items', '준비 항목', 'items'], ['todo', '할 일', 'todo'], ['budget', '예산', 'budget']]
     .map(([k, label, path]) => `<a href="#/${path}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>${label}</a>`).join('');
   if (!keepScroll) { scrollTo(0, 0); view.focus({ preventScroll: true }); }
 }
 
 /* ---------- 배경 ---------- */
-let bgUrl = '';
+let bgMedia = null; // { el, url } 첫 화면과 설정의 사진 자리(.media-slot)에 옮겨 가며 씁니다.
+function placeMedia() {
+  const slot = $('.media-slot');
+  if (!bgMedia) return;
+  bgMedia.el.style.objectPosition = `50% ${state.bgY}%`;
+  if (slot) slot.replaceChildren(bgMedia.el);
+  if (bgMedia.el.tagName === 'VIDEO') { if (slot) bgMedia.el.play().catch(() => {}); else bgMedia.el.pause(); }
+}
 function makeMedia(blob) {
   return new Promise((ok, no) => {
     const url = URL.createObjectURL(blob);
@@ -298,13 +311,9 @@ function makeMedia(blob) {
     if (isVideo) el.load();
   });
 }
-function showBg(media) {
-  const box = $('#bg');
-  if (bgUrl) URL.revokeObjectURL(bgUrl);
-  bgUrl = media?.url || '';
-  box.classList.toggle('has-media', !!media);
-  if (media) { media.el.style.objectPosition = `50% ${state.bgY}%`; box.replaceChildren(media.el); }
-  else box.innerHTML = `<svg class="blank" viewBox="0 0 24 24"><path d="${HEART}"/></svg>`;
+function useMedia(media) {
+  if (bgMedia) { bgMedia.el.remove(); URL.revokeObjectURL(bgMedia.url); }
+  bgMedia = media;
 }
 async function setBg(file) {
   if (!file.type) { // 휴대폰 사진첩이 파일 종류를 알려 주지 않을 때
@@ -320,14 +329,14 @@ async function setBg(file) {
   try { await kvSet('bg', file); } catch (e) {
     console.error(e);
     URL.revokeObjectURL(media.url);
-    return toast('배경을 저장하지 못했어요. 더 작은 파일로 해 보세요.');
+    return toast('사진을 저장하지 못했어요. 더 작은 파일로 해 보세요.');
   }
   bgBlob = file;
   state.bgY = 50;
   save();
-  showBg(media);
+  useMedia(media);
   render(true);
-  toast('배경을 바꿨어요.');
+  toast('첫 화면 사진을 바꿨어요.');
 }
 
 /* ---------- 알림 ---------- */
@@ -364,7 +373,7 @@ function keep(v) { // 새 후보는 처음 바뀔 때 목록에 넣습니다.
 const actions = {
   pickBg: () => $('#bgFile').click(),
   pickRestore: () => $('#restoreFile').click(),
-  async delBg() { await kvSet('bg', null); bgBlob = null; showBg(null); render(true); toast('배경을 지웠어요.'); },
+  async delBg() { await kvSet('bg', null); bgBlob = null; useMedia(null); render(true); toast('첫 화면 사진을 지웠어요.'); },
   setOk(b) {
     const v = editing(b);
     if (!v) return;
@@ -442,7 +451,7 @@ document.addEventListener('input', (e) => {
   } else if (el.dataset.setting) {
     state[el.dataset.setting] = el.type === 'range' ? Number(value) : value;
     save();
-    if (el.dataset.setting === 'bgY') $('#bg').firstElementChild.style.objectPosition = `50% ${state.bgY}%`;
+    if (el.dataset.setting === 'bgY') bgMedia.el.style.objectPosition = `50% ${state.bgY}%`;
   } else if (el.dataset.task) {
     state.tasks.find((t) => t.id === el.dataset.task).done = el.checked;
     save();
@@ -487,12 +496,12 @@ document.addEventListener('visibilitychange', () => {
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.SsungApp) navigator.serviceWorker.register('sw.js').catch(console.error);
 
 (async function start() {
-  showBg(null);
+  document.body.classList.toggle('native', !!window.SsungApp);
   try {
     const saved = await kvGet('state');
     if (saved) state = { ...freshState(), ...saved }; else await save();
     bgBlob = (await kvGet('bg')) || null;
-    if (bgBlob) showBg(await makeMedia(bgBlob));
+    if (bgBlob) useMedia(await makeMedia(bgBlob));
     navigator.storage?.persist?.().catch(() => {});
   } catch (e) {
     console.error(e);
